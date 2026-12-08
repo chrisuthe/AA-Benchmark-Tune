@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aa-benchmark"
+version = "0.1.0"
+description = "Benchmark and tuning harness for Music Assistant audio-analysis (CLAP) scalars"
+requires-python = ">=3.12"
+dependencies = [
+    # Metrics & plotting
+    "scikit-learn",
+    "scipy",
+    "matplotlib",
+    "pandas",
+    # Jamendo auto-download (MTG download.py needs these)
+    "requests",
+    "tqdm",
+    "gdown>=5.0",
+    # Audio I/O for offline clips
+    "librosa",
+    "soundfile",
+    # CLAP runtime deps (match the sonic_analysis provider manifest)
+    "transformers==5.6.2",
+    "huggingface-hub==1.12.0",
+    "torchlibrosa==0.1.0",
+    "PyYAML==6.0.3",
+    "threadpoolctl==3.6.0",
+]
+# NOTE: `music_assistant` (and its torch==2.11.0 pin) is NOT listed here.
+# Install it editable from the server checkout BEFORE installing this package:
+#   pip install -e /path/to/music-assistant/server
+#   pip install -e .
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["aa_benchmark*"]

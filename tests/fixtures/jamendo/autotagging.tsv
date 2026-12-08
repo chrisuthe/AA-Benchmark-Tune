@@ -1,0 +1,4 @@
+TRACK_ID	ARTIST_ID	ALBUM_ID	PATH	DURATION	TAGS
+track_1054056	artist_1	album_1	56/1054056.mp3	180.0	mood/theme---party	instrument---electricguitar
+track_2000001	artist_2	album_2	99/2000001.mp3	200.0	mood/theme---sad	instrument---voice	instrument---piano
+track_3000003	artist_3	album_3	77/3000003.mp3	210.0	mood/theme---energetic	instrument---acousticguitar

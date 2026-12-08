@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmarking Music Assistant's CLAP Audio-Analysis Scalars</title>
+<style>
+  :root {
+    --ink: #1a1d23;
+    --muted: #5b6470;
+    --line: #e2e6ea;
+    --accent: #2c6e8f;
+    --accent-soft: #eef4f7;
+    --good: #2e7d52;
+    --warn: #b45309;
+    --bg: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #f5f6f8;
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .page {
+    max-width: 860px;
+    margin: 40px auto;
+    background: var(--bg);
+    padding: 56px 64px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 8px 28px rgba(0,0,0,.05);
+  }
+  h1 {
+    font-size: 30px;
+    line-height: 1.25;
+    margin: 0 0 18px;
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: 21px;
+    margin: 42px 0 14px;
+    padding-bottom: 7px;
+    border-bottom: 2px solid var(--accent-soft);
+    color: var(--accent);
+    letter-spacing: -0.005em;
+  }
+  h3 {
+    font-size: 16px;
+    margin: 26px 0 10px;
+    color: var(--ink);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+  }
+  p { margin: 12px 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  strong { font-weight: 700; }
+  code {
+    font: 13.5px/1.4 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    background: #f0f2f4;
+    padding: 1.5px 5px;
+    border-radius: 4px;
+    color: #38414b;
+  }
+  hr { border: none; border-top: 1px solid var(--line); margin: 36px 0; }
+  .meta {
+    color: var(--muted);
+    font-size: 14.5px;
+    margin: 0 0 6px;
+  }
+  .meta strong { color: var(--ink); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 18px 0;
+    font-size: 14.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    background: var(--accent-soft);
+    color: #244b5e;
+    font-weight: 700;
+    border-bottom: 2px solid #cfe0e8;
+  }
+  tbody tr:nth-child(even) { background: #fafbfc; }
+  td code { font-size: 12.5px; }
+  ul, ol { margin: 12px 0; padding-left: 24px; }
+  li { margin: 7px 0; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 16px 22px;
+    margin: 22px 0;
+  }
+  .callout h2 { margin-top: 0; border: none; padding: 0; color: #234b5d; }
+  .callout.bottom { background: #f0f7f2; border-left-color: var(--good); }
+  .callout.bottom h2 { color: #235c40; }
+  .good { color: var(--good); font-weight: 700; }
+  .warn { color: var(--warn); font-weight: 700; }
+  .footnote { color: var(--muted); font-size: 14px; }
+  @media (max-width: 720px) {
+    .page { padding: 32px 22px; margin: 0; border-radius: 0; border: none; }
+    table { font-size: 13px; }
+    th, td { padding: 7px 8px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .page { box-shadow: none; border: none; margin: 0; max-width: none; padding: 0; }
+    h2 { break-after: avoid; }
+    table, .callout { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <h1>Benchmarking Music Assistant's CLAP Audio-Analysis Scalars</h1>
+
+  <p class="meta"><strong>Date:</strong> 2026-06-17</p>
+  <p class="meta"><strong>Subject:</strong> How good are the <code>sonic_analysis</code> provider's zero-shot CLAP mood/quality scalars, measured against public ground truth and the published state of the art?</p>
+  <p class="meta"><strong>Model under test:</strong> Microsoft CLAP (<code>CLAP_weights_2023</code>), zero-shot — prompt-pair margin + Platt calibration, 7-second windows averaged per track. No training on any evaluation data.</p>
+
+  <div class="callout">
+    <h2>Executive summary</h2>
+    <p>We built a measurement harness that scores the <strong>exact production CLAP path</strong> against two public, human-labeled datasets, then placed the results against the published literature. The headline:</p>
+    <ul>
+      <li><strong>The scalars are a genuinely strong zero-shot signal.</strong> Across all five attributes, CLAP reliably <em>ranks</em> tracks by the quality in question. The original "questionable results" are <strong>not</strong> a discrimination failure.</li>
+      <li><strong>Valence is essentially at the achievable ceiling.</strong> Our valence correlation (Pearson 0.62) sits just under the best <em>supervised</em> result ever published on this dataset (0.669) — and that ceiling is set by human label noise, not model capacity. There is almost no headroom; further valence work is low-value.</li>
+      <li><strong>Arousal is the clearest opportunity.</strong> Universally, arousal is the <em>easier</em> axis — yet it is our <em>weakest</em>, inverting the field-wide pattern. This is a real, fixable gap, not a ceiling.</li>
+      <li><strong>Honest metrics matter.</strong> On the tag datasets, ROC-AUC flatters performance under class imbalance. Using the field-standard PR-AUC against base rates, <strong>danceability</strong> and <strong>acousticness</strong> show real zero-shot lift, while <strong>instrumentalness cannot be validated</strong> on the available proxy label (the label, not the model, is the limitation).</li>
+    </ul>
+  </div>
+
+  <h2>What we measured</h2>
+  <p>Five soft scalars the <code>sonic_analysis</code> provider derives from CLAP:</p>
+  <table>
+    <thead><tr><th>Scalar</th><th>Ground-truth dataset</th><th>Task</th></tr></thead>
+    <tbody>
+      <tr><td>valence, arousal</td><td><strong>DEAM</strong> (1,802 clips, human valence/arousal annotations)</td><td>continuous regression</td></tr>
+      <tr><td>danceability, instrumentalness, acousticness</td><td><strong>MTG-Jamendo</strong> (18k+ tracks, crowd tags)</td><td>binary classification (tag proxies)</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Method.</strong> The harness imports the production scoring path wholesale — the same CLAP model, prompt embeddings, calibration coefficients, 7-second windowing, and scoring function the live provider uses — so the numbers reflect what actually ships, not a re-implementation. Audio is scored at native sample rate (CLAP resamples internally), with no training on either dataset (fully zero-shot). Continuous scalars are scored by rank/linear correlation; binary scalars by ROC-AUC and PR-AUC.</p>
+
+  <h2>Results</h2>
+
+  <h3>Emotion (DEAM) — zero-shot</h3>
+  <table>
+    <thead><tr><th>Split</th><th>n</th><th>valence (Spearman / Pearson)</th><th>arousal (Spearman / Pearson)</th></tr></thead>
+    <tbody>
+      <tr><td>all clips</td><td>1,802</td><td>0.644 / <strong>0.623</strong></td><td>0.546 / <strong>0.536</strong></td></tr>
+      <tr><td>58 full-song canonical eval</td><td>58</td><td>0.255 / 0.244</td><td>0.525 / 0.611</td></tr>
+    </tbody>
+  </table>
+  <p class="footnote">The 58-song split is tiny and high-variance (deliberate duration/source mismatch versus the development set); it is reported for completeness but does not anchor conclusions.</p>
+
+  <h3>Tags (MTG-Jamendo) — zero-shot</h3>
+  <table>
+    <thead><tr><th>Scalar</th><th>n</th><th>base rate</th><th>ROC-AUC</th><th>PR-AUC</th><th>lift (PR-AUC ÷ base)</th></tr></thead>
+    <tbody>
+      <tr><td>danceability</td><td>18,284</td><td>0.095</td><td>0.768</td><td>0.234</td><td class="good">~2.5×</td></tr>
+      <tr><td>acousticness</td><td>10,474</td><td>0.083</td><td>0.696</td><td>0.154</td><td class="good">~1.9×</td></tr>
+      <tr><td>instrumentalness</td><td>10,474</td><td>0.945</td><td>0.734</td><td>0.976</td><td class="warn">~1.03×</td></tr>
+    </tbody>
+  </table>
+  <p>PR-AUC is read relative to the base rate (the no-skill floor). danceability and acousticness clear it with real lift; instrumentalness barely exceeds its 0.945 floor because the proxy label (absence of a <code>voice</code> tag ⇒ "instrumental") is 94.5% positive and noisy — it cannot evaluate the scalar, regardless of how well the model actually hears vocals.</p>
+
+  <h2>How we compare to the field</h2>
+  <p>All comparisons below are <strong>directional, not head-to-head</strong>: the reference numbers are from models <em>trained on the labels</em>, while ours are zero-shot. Reaching these levels with no training is the core result.</p>
+  <table>
+    <thead><tr><th>Scalar</th><th>our result</th><th>published reference</th><th>standing</th></tr></thead>
+    <tbody>
+      <tr><td>valence</td><td>Pearson 0.623</td><td>best supervised <strong>r = 0.669</strong> (meta-analysis, 34 studies)</td><td><span class="good">at the ceiling</span></td></tr>
+      <tr><td>arousal</td><td>Pearson 0.536</td><td>best supervised <strong>r = 0.809</strong>; foundation-embedding R² ≈ 0.66–0.71</td><td><span class="warn">below — the gap</span></td></tr>
+      <tr><td>danceability</td><td>ROC 0.768 / PR-AUC 0.234</td><td>supervised mood/theme frontier ~0.78 ROC</td><td>near on ROC; real PR-AUC lift</td></tr>
+      <tr><td>instrumentalness</td><td>ROC 0.734</td><td>instrument frontier ~0.78 ROC (MERT 78.1, MULE 76.6, Jukebox 78.5)</td><td>label-limited; inconclusive</td></tr>
+      <tr><td>acousticness</td><td>ROC 0.696 / PR-AUC 0.154</td><td>same instrument frontier</td><td>below but real lift</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Two structural facts from the literature frame these:</strong></p>
+  <ol>
+    <li><strong>Valence has a low, label-imposed ceiling.</strong> DEAM annotators agree with each other only at Cronbach's α ≈ 0.29 for valence (vs ≈ 0.65 for arousal). The best supervised model tops out near r = 0.669 because the signal isn't in the labels to recover. Our 0.62 is near that wall — improving it requires better labels, not better models.</li>
+    <li><strong>The tag datasets' official metric is PR-AUC, and it is harsh.</strong> Supervised baselines post ROC-AUC ~0.73 alongside PR-AUC ~0.11 on these imbalanced tags. High ROC-AUC routinely coexists with low PR-AUC, so ROC-AUC must not be read as supervised parity.</li>
+  </ol>
+  <p>The most notable anomaly: <strong>our arousal is weaker than our valence</strong>, which inverts the universal "arousal is easier" pattern. This points to CLAP under-resolving the energy/tempo dynamics arousal depends on — plausibly because per-track window-averaging smears out exactly that dynamic-range information — and marks arousal as the highest-value target.</p>
+
+  <h2>Opportunities for improvement (ranked by ROI)</h2>
+  <ol>
+    <li><strong>Linear/MLP probe on frozen CLAP embeddings — highest ROI.</strong> The standard SOTA-producing protocol in the MARBLE benchmark is precisely a frozen backbone plus a small (1-layer, 512-unit) trained head. Wherever even modest in-domain labels exist, this is the cheapest route toward the ~0.78 ROC / R² ≈ 0.6 frontier without retraining the backbone — and the most likely lever to close the <strong>arousal</strong> gap.</li>
+    <li><strong>Better calibration (isotonic / temperature scaling) + prompt ensembling — high, low-cost.</strong> For attributes that must stay zero-shot. Improves probability quality and ranking, especially on arousal and the imbalanced tags.</li>
+    <li><strong>Backbone augmentation toward MERT / MULE / Jukebox-class embeddings — medium.</strong> These set the cited frontier; best used as a feature concatenated alongside CLAP rather than a replacement. Higher compute and engineering cost.</li>
+    <li><strong>LoRA / lightweight fine-tuning — lower for now.</strong> Unquantified gains in the literature, and severe cross-dataset risk (out-of-genre R² collapses to −0.835). Only after a successful, strictly in-domain-validated probe.</li>
+  </ol>
+  <p><strong>Also recommended:</strong> a cleaner, balanced vocal/instrumental label set, since the Jamendo proxy cannot validate instrumentalness at all.</p>
+
+  <h2>Caveats</h2>
+  <ul>
+    <li><strong>Zero-shot vs supervised</strong> comparisons are directional; "near the field" means near models that trained on the data.</li>
+    <li><strong>Metric mismatches are load-bearing:</strong> we report Pearson/Spearman where some references report R² (not interchangeable), and ROC-AUC vs the official PR-AUC for tags.</li>
+    <li><strong>Split mismatch:</strong> most supervised DEAM papers use random splits, not the 58-song canonical eval set; our full-1802 and 58-song numbers are different populations.</li>
+    <li><strong>The frontier embeddings (MERT/MULE/Jukebox) are not CLAP</strong> — they bound the field, not a frozen-CLAP ceiling specifically.</li>
+    <li>The tag results use <strong>binary proxies</strong> (danceability ← mood tags; instrumentalness ← voice-tag absence; acousticness ← acoustic-guitar tag), not the original multi-label tasks.</li>
+  </ul>
+
+  <div class="callout bottom">
+    <h2>Bottom line</h2>
+    <p>The provider's CLAP scalars are a <strong>strong, production-faithful, zero-shot signal</strong> — well-suited to powering similarity and recommendation, where aggregate ranking is what matters. Valence is near its achievable ceiling and not worth chasing; <strong>arousal is the one clear, fixable deficit</strong>; and of the tag scalars, danceability and acousticness show real lift while instrumentalness awaits a better label. The single highest-value next step is a <strong>frozen-CLAP linear probe targeting arousal</strong>, validated in-domain.</p>
+  </div>
+
+  <hr>
+
+  <h3>Reproducing</h3>
+  <p class="footnote">All numbers were produced by the <code>AA-Benchmark-Tune</code> harness, which scores the production CLAP path against locally-placed DEAM and MTG-Jamendo data and emits <code>metrics.json</code> plus reliability/histogram diagnostics. See the repository README for setup and the exact commands.</p>
+
+  <h3>Key sources</h3>
+  <ul class="footnote">
+    <li>Meta-analysis of music emotion recognition (ACM Computing Surveys, 2026) — supervised valence/arousal ceilings: <a href="https://dl.acm.org/doi/10.1145/3796518">dl.acm.org/doi/10.1145/3796518</a></li>
+    <li>MARBLE: Music Audio Representation Benchmark (NeurIPS 2023) — frozen-probe frontier: <a href="https://proceedings.neurips.cc/paper_files/paper/2023/file/7cbeec46f979618beafb4f46d8f39f36-Paper-Datasets_and_Benchmarks.pdf">proceedings.neurips.cc (MARBLE)</a></li>
+    <li>MediaEval 2021 Emotion &amp; Theme Recognition task — PR-AUC as the official metric: <a href="https://multimediaeval.github.io/2021-Emotion-and-Theme-Recognition-in-Music-Task/">multimediaeval.github.io</a></li>
+    <li>DEAM benchmark (PLOS One) — dataset construction and annotator agreement: <a href="https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0173392">journals.plos.org (DEAM)</a></li>
+    <li>MERT: Acoustic Music Understanding with Self-Supervised Training: <a href="https://arxiv.org/html/2306.00107v3">arxiv.org/abs/2306.00107</a></li>
+    <li>Foundation-embedding music emotion recognition (EmoMusic probing): <a href="https://arxiv.org/pdf/2510.04688">arxiv.org/abs/2510.04688</a></li>
+  </ul>
+
+</main>
+</body>
+</html>

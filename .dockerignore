@@ -1,0 +1,10 @@
+out/
+out_*/
+data/
+.git/
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+docs/

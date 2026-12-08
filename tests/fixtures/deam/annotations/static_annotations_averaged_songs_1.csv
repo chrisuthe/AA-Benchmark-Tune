@@ -1,0 +1,4 @@
+song_id, valence_mean, valence_std, arousal_mean, arousal_std
+2,5.5,0.8,6.1,0.7
+3,3.2,1.1,2.9,0.9
+2050,4.8,0.9,5.3,0.6
