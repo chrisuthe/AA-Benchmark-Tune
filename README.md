@@ -61,7 +61,7 @@ The harness ships as a one-shot container: it runs a single eval from env vars, 
 
 ### Build & push
 ```bash
-SERVER_REF=feat/clap-score-scalars-extraction sh build.sh <your-registry>/aa-benchmark:latest
+sh build.sh <your-registry>/aa-benchmark:latest
 docker push <your-registry>/aa-benchmark:latest
 ```
 

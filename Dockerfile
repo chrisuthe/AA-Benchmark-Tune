@@ -12,13 +12,13 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 # hass-client is a server runtime dep declared in the server's requirements_all.txt
 # (not its pyproject.toml), so installing the server package alone misses it. The
 # sonic_analysis import chain needs it. Pin matches the server's requirements_all.txt.
-ARG SERVER_REPO=https://github.com/chrisuthe/server.git
-ARG SERVER_REF=feat/clap-score-scalars-extraction
+ARG SERVER_REPO=https://github.com/music-assistant/server.git
+ARG SERVER_REF=dev
 RUN apt-get update && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/* \
     && git clone --depth 1 --branch "$SERVER_REF" "$SERVER_REPO" /tmp/server \
     && uv pip install --index-strategy unsafe-best-match /tmp/server \
-    && uv pip install --index-strategy unsafe-best-match "hass-client==1.2.3" \
+    && uv pip install --index-strategy unsafe-best-match "hass-client==1.4.1" \
     && rm -rf /tmp/server
 RUN uv pip install gdown
 
